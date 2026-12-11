@@ -1,5 +1,4 @@
-# Pinned explicitly because this crate is its own native library outside the rust_bindings workspace.
-# Kept equal to that pin so both libraries build with the same compiler.
+# Pinned to the compiler Bull Bitcoin Mobile uses, so the app and this library build alike.
 [toolchain]
 channel = "1.100.0"
 targets = [
