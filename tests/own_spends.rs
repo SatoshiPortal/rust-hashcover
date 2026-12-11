@@ -1,14 +1,12 @@
 use std::time::Instant;
 
+use bdk_hashcover::{address::*, consts::*, keys::*, p2mr::*, script::*, sighash::*, spend::*};
 use bitcoin::hashes::Hash as _;
 use bitcoin::secp256k1::{schnorr, Message, Secp256k1};
 use bitcoin::sighash::{Prevouts, SighashCache, TapSighashType};
 use bitcoin::{
     absolute::LockTime, opcodes::all::OP_CHECKSIG, transaction::Version, Amount, Network::*,
     Script, ScriptBuf, TapNodeHash, Transaction, TxIn, TxOut, Witness, WitnessVersion,
-};
-use rust_lib_hashcover::{
-    address::*, consts::*, keys::*, p2mr::*, script::*, sighash::*, spend::*,
 };
 
 const ECC_SECRET: [u8; 32] = [0x11; 32];
