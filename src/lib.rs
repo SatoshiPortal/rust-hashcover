@@ -1,4 +1,4 @@
-//! Hashcover wallet library: P2MR addresses with an ECC and a SHRINCS spending path.
+//! Hashcover signing primitives: P2MR addresses with an ECC and a SHRINCS spending path.
 
 use core::fmt;
 
@@ -10,7 +10,7 @@ pub mod script;
 pub mod sighash;
 pub mod spend;
 
-/// Errors returned by the hashcover wallet library.
+/// Errors returned by this library.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {
     Secp256k1(bitcoin::secp256k1::Error),

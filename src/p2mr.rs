@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: CC0-1.0
 //
-// Ported from Hunter Beast's rust-bitcoin fork, https://github.com/cryptoquick/rust-bitcoin,
-// branch p2mr, commit 0284deeb9df10da5bbe77ca04d1ad613460a55d6, file bitcoin/src/p2mr/mod.rs,
-// to the rust-bitcoin 0.32 API. verify_script_in_merkle_root_path returns false instead of panicking.
+// Written by jbride as the p2qrh, then p2tsh, then p2mr module of Hunter Beast's rust-bitcoin
+// fork, https://github.com/cryptoquick/rust-bitcoin, and kept current with rust-bitcoin there by
+// Hunter Beast. Ported from branch p2mr, commit 0284deeb9df10da5bbe77ca04d1ad613460a55d6, file
+// bitcoin/src/p2mr/mod.rs, to the rust-bitcoin 0.32 API.
+// verify_script_in_merkle_root_path returns false instead of panicking.
 
 //! Pay-to-Merkle-Root (P2MR) as specified by BIP-360.
 //!
