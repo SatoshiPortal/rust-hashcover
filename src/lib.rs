@@ -18,7 +18,6 @@ pub enum Error {
     UnsupportedNetwork(bitcoin::Network),
     Sighash(bitcoin::sighash::TaprootError),
     InvalidSighashEncoding,
-    UnexpectedLeafKind,
 }
 
 impl fmt::Display for Error {
@@ -29,7 +28,6 @@ impl fmt::Display for Error {
             Self::UnsupportedNetwork(n) => write!(f, "unsupported network: {n}"),
             Self::Sighash(e) => write!(f, "sighash error: {e}"),
             Self::InvalidSighashEncoding => write!(f, "unexpected taproot sighash encoding"),
-            Self::UnexpectedLeafKind => write!(f, "unexpected tapscript leaf kind"),
         }
     }
 }

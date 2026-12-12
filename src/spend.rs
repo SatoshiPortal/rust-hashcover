@@ -3,9 +3,9 @@ use bitcoin::secp256k1::{Message, Secp256k1};
 use bitcoin::sighash::{Prevouts, SighashCache, TapSighashType};
 use bitcoin::{Transaction, TxOut, Witness};
 
-use crate::consts::{ECC_WITNESS_SIZE, SHRINCS_CONTEXT, SHRINCS_WITNESS_SIZE};
+use crate::consts::SHRINCS_CONTEXT;
 use crate::keys::WalletKeys;
-use crate::script::{leaf_kind, LeafKind, WalletTree};
+use crate::script::{LeafKind, WalletTree};
 use crate::{sighash::shrincs_sighash, Error};
 
 fn sign_path(
@@ -20,9 +20,6 @@ fn sign_path(
         LeafKind::Ecc => (&tree.ecc_leaf, &tree.ecc_control_block),
         LeafKind::Shrincs => (&tree.shrincs_leaf, &tree.shrincs_control_block),
     };
-    if leaf_kind(leaf) != Some(kind) {
-        return Err(Error::UnexpectedLeafKind);
-    }
     tx.tx_in(idx).map_err(|e| Error::Sighash(e.into()))?;
     let prevouts = Prevouts::All(prevouts);
     let mut cache = SighashCache::new(tx);
@@ -72,14 +69,4 @@ pub fn sign_shrincs(
 ) -> Result<Witness, Error> {
     let kind = LeafKind::Shrincs;
     sign_path(tx, input_index, prevouts, keys, tree, kind)
-}
-
-/// Serialized witness byte size for each spending path:
-/// ECC = 1 (count) + (1 + 64) sig + (1 + 34) leaf + (1 + 33) control block = 135 bytes;
-/// SHRINCS = 1 (count) + (3 + 5777) sig + (1 + 50) leaf + (1 + 33) control block = 5,866 bytes.
-pub fn witness_size(kind: LeafKind) -> usize {
-    match kind {
-        LeafKind::Ecc => ECC_WITNESS_SIZE,
-        LeafKind::Shrincs => SHRINCS_WITNESS_SIZE,
-    }
 }

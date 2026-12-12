@@ -34,7 +34,11 @@ fn dummy_spend(tree: &WalletTree) -> (TxOut, Transaction) {
 }
 
 fn verify_spend(w: &Witness, tx: &Transaction, prevout: TxOut, keys: &WalletKeys, kind: LeafKind) {
-    assert_eq!(w.size(), witness_size(kind));
+    let expected_size = match kind {
+        LeafKind::Ecc => ECC_WITNESS_SIZE,
+        LeafKind::Shrincs => SHRINCS_WITNESS_SIZE,
+    };
+    assert_eq!(w.size(), expected_size);
     let items: Vec<&[u8]> = w.iter().collect();
     assert_eq!(items.len(), 3);
     let leaf = Script::from_bytes(items[1]);
