@@ -1,17 +1,17 @@
 use bitcoin::hashes::Hash as _;
 use bitcoin::secp256k1::{Message, Secp256k1};
 use bitcoin::sighash::{Prevouts, SighashCache, TapSighashType};
-use bitcoin::{Amount, Transaction, TxOut, Witness};
+use bitcoin::{Transaction, TxOut, Witness};
 
 use crate::consts::{ECC_WITNESS_SIZE, SHRINCS_CONTEXT, SHRINCS_WITNESS_SIZE};
 use crate::keys::WalletKeys;
 use crate::script::{leaf_kind, LeafKind, WalletTree};
-use crate::{address, sighash::shrincs_sighash, Error};
+use crate::{sighash::shrincs_sighash, Error};
 
 fn sign_path(
     tx: &Transaction,
     idx: usize,
-    amounts: &[Amount],
+    prevouts: &[TxOut],
     keys: &WalletKeys,
     tree: &WalletTree,
     kind: LeafKind,
@@ -23,15 +23,8 @@ fn sign_path(
     if leaf_kind(leaf) != Some(kind) {
         return Err(Error::UnexpectedLeafKind);
     }
-    let spk = address::output_script(tree);
-    let outs: Vec<_> = amounts
-        .iter()
-        .map(|&v| TxOut {
-            value: v,
-            script_pubkey: spk.clone(),
-        })
-        .collect();
-    let prevouts = Prevouts::All(&outs);
+    tx.tx_in(idx).map_err(|e| Error::Sighash(e.into()))?;
+    let prevouts = Prevouts::All(prevouts);
     let mut cache = SighashCache::new(tx);
     let lh = leaf.tapscript_leaf_hash();
     let sig = match kind {
@@ -56,27 +49,29 @@ fn sign_path(
     Ok(witness)
 }
 
-/// Signs one input on the ECC path for a transaction whose inputs all spend `tree`'s address.
+/// Signs one input on the ECC path. `prevouts` are the outputs spent by the transaction's
+/// inputs, in input order; the one at `input_index` must pay `tree`'s address.
 pub fn sign_ecc(
     tx: &Transaction,
     input_index: usize,
-    input_amounts: &[Amount],
+    prevouts: &[TxOut],
     keys: &WalletKeys,
     tree: &WalletTree,
 ) -> Result<Witness, Error> {
-    sign_path(tx, input_index, input_amounts, keys, tree, LeafKind::Ecc)
+    sign_path(tx, input_index, prevouts, keys, tree, LeafKind::Ecc)
 }
 
-/// Signs one input on the stateless SHRINCS path for a transaction whose inputs all spend `tree`'s address.
+/// Signs one input on the stateless SHRINCS path. `prevouts` are the outputs spent by the
+/// transaction's inputs, in input order; the one at `input_index` must pay `tree`'s address.
 pub fn sign_shrincs(
     tx: &Transaction,
     input_index: usize,
-    input_amounts: &[Amount],
+    prevouts: &[TxOut],
     keys: &WalletKeys,
     tree: &WalletTree,
 ) -> Result<Witness, Error> {
     let kind = LeafKind::Shrincs;
-    sign_path(tx, input_index, input_amounts, keys, tree, kind)
+    sign_path(tx, input_index, prevouts, keys, tree, kind)
 }
 
 /// Serialized witness byte size for each spending path:

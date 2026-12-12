@@ -5,7 +5,8 @@ use bitcoin::secp256k1::{schnorr, Message, Secp256k1};
 use bitcoin::sighash::{Prevouts, SighashCache, TapSighashType};
 use bitcoin::{
     absolute::LockTime, opcodes::all::OP_CHECKSIG, transaction::Version, Amount, Network::*,
-    Script, ScriptBuf, TapNodeHash, Transaction, TxIn, TxOut, Witness, WitnessVersion,
+    OutPoint, Script, ScriptBuf, TapNodeHash, Transaction, TxIn, TxOut, Txid, Witness,
+    WitnessVersion,
 };
 use hashcover::{address::*, consts::*, keys::*, p2mr::*, script::*, sighash::*, spend::*};
 
@@ -84,7 +85,7 @@ fn regtest_address_is_p2mr_and_other_networks_are_refused() {
 fn ecc_spend_verifies() {
     let (keys, tree) = setup();
     let (prevout, tx) = dummy_spend(&tree);
-    let w = sign_ecc(&tx, 0, &[prevout.value], &keys, &tree).expect("ecc sign");
+    let w = sign_ecc(&tx, 0, std::slice::from_ref(&prevout), &keys, &tree).expect("ecc sign");
     println!("ecc witness size: {} bytes", w.size());
     verify_spend(&w, &tx, prevout, &keys, LeafKind::Ecc);
 }
@@ -97,7 +98,8 @@ fn shrincs_spend_verifies() {
     let tree = WalletTree::new(&keys);
     let (prevout, tx) = dummy_spend(&tree);
     let t1 = Instant::now();
-    let w = sign_shrincs(&tx, 0, &[prevout.value], &keys, &tree).expect("shrincs sign");
+    let w =
+        sign_shrincs(&tx, 0, std::slice::from_ref(&prevout), &keys, &tree).expect("shrincs sign");
     let sign = t1.elapsed();
     println!(
         "keygen: {keygen_elapsed:?}, sign: {sign:?}, witness: {} B",
@@ -113,4 +115,60 @@ fn checksig_with_a_shrincs_key_is_refused() {
     bad.push_slice(keys.shrincs_pubkey().as_bytes());
     bad.push_opcode(OP_CHECKSIG);
     assert_eq!(leaf_kind(&bad), None);
+}
+
+#[test]
+fn a_transaction_spending_two_addresses_verifies() {
+    let (keys_a, tree_a) = setup();
+    let keys_b = WalletKeys::from_secrets([0x33; 32], [0x44; 48]).expect("keys");
+    let tree_b = WalletTree::new(&keys_b);
+    let (spk_a, spk_b) = (output_script(&tree_a), output_script(&tree_b));
+    let txout = |s, script_pubkey| TxOut {
+        value: Amount::from_sat(s),
+        script_pubkey,
+    };
+    let txin = |v| TxIn {
+        previous_output: OutPoint::new(Txid::all_zeros(), v),
+        ..Default::default()
+    };
+    let prevouts = [txout(100_000, spk_a.clone()), txout(50_000, spk_b)];
+    let tx = Transaction {
+        version: Version::TWO,
+        lock_time: LockTime::ZERO,
+        input: vec![txin(0), txin(1)],
+        output: vec![txout(149_000, spk_a)],
+    };
+    let w0 = sign_ecc(&tx, 0, &prevouts, &keys_a, &tree_a).expect("ecc sign");
+    let w1 = sign_shrincs(&tx, 1, &prevouts, &keys_b, &tree_b).expect("shrincs sign");
+
+    let mut cache = SighashCache::new(&tx);
+    let p = Prevouts::All(&prevouts);
+    let lh0 = tree_a.ecc_leaf.tapscript_leaf_hash();
+    let h0 = cache
+        .taproot_script_spend_signature_hash(0, &p, lh0, TapSighashType::Default)
+        .expect("ecc sighash");
+    let sig0 = schnorr::Signature::from_slice(w0.iter().next().expect("ecc sig")).expect("sig");
+    let secp = Secp256k1::verification_only();
+    assert!(secp
+        .verify_schnorr(&sig0, &Message::from(h0), &keys_a.ecc_pubkey())
+        .is_ok());
+
+    let lh1 = tree_b.shrincs_leaf.tapscript_leaf_hash();
+    let h1 = shrincs_sighash(&mut cache, 1, &p, lh1).expect("shrincs sighash");
+    let sig1 = w1.iter().next().expect("shrincs sig");
+    assert!(bdk_shrincs::verify(
+        h1.as_byte_array(),
+        sig1,
+        SHRINCS_CONTEXT,
+        keys_b.shrincs_pubkey(),
+    ));
+}
+
+#[test]
+fn an_input_index_past_the_last_input_is_refused() {
+    let (keys, tree) = setup();
+    let (prevout, tx) = dummy_spend(&tree);
+    let prevouts = std::slice::from_ref(&prevout);
+    assert!(sign_ecc(&tx, 1, prevouts, &keys, &tree).is_err());
+    assert!(sign_shrincs(&tx, 1, prevouts, &keys, &tree).is_err());
 }
