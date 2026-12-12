@@ -1,10 +1,10 @@
 [package]
-name = "bdk_hashcover"
+name = "hashcover"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
 publish = false
-description = "Hashcover wallet library: BIP 360 P2MR addresses with an ECC and an OP_CHECKSHRINCS spending path."
+description = "Hashcover signing primitives: BIP 360 P2MR addresses with an ECC and an OP_CHECKSHRINCS spending path."
 
 [lib]
 doctest = false
